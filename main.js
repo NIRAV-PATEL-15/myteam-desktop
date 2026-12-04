@@ -87,21 +87,35 @@ function showWindow() {
   win.focus();
 }
 
-// Tray: blink between the normal icon and a red-dot icon while unread.
+// Tray: on a new message, blink between the normal icon and a red-dot icon for
+// a few seconds, then keep a steady red dot until the window is focused.
+// Swapping the icon while the tray menu is open makes the panel close the
+// menu, so blinking is short, and stops at once if the menu opens.
+const BLINK_MS = 10 * 1000;
 let blinkTimer = null;
-function setTrayBlinking(on) {
+let blinkStopTimer = null;
+let trayAcknowledged = false;
+function setTrayState(state) { // 'none' | 'blink' | 'steady'
   if (!tray) return;
-  if (on && !blinkTimer) {
+  if (state !== 'blink' && blinkTimer) { clearInterval(blinkTimer); blinkTimer = null; }
+  if (state === 'blink' && !blinkTimer) {
+    clearTimeout(blinkStopTimer);
+    blinkStopTimer = setTimeout(acknowledgeTray, BLINK_MS);
     let lit = false;
     blinkTimer = setInterval(() => {
       lit = !lit;
       tray.setImage(lit ? TRAY_ICON_UNREAD : TRAY_ICON);
     }, 700);
-  } else if (!on && blinkTimer) {
-    clearInterval(blinkTimer);
-    blinkTimer = null;
+  } else if (state === 'steady') {
+    tray.setImage(TRAY_ICON_UNREAD);
+  } else if (state === 'none') {
     tray.setImage(TRAY_ICON);
   }
+}
+function acknowledgeTray() {
+  if (trayAcknowledged) return;
+  trayAcknowledged = true;
+  updateUnread();
 }
 
 // Dock badge: Electron only does this on Unity, so drive Ubuntu Dock directly
@@ -129,7 +143,7 @@ function updateUnread() {
   setDockBadge(count);
   if (tray) {
     tray.setToolTip(count ? `MyTeam — ${count} unread` : 'MyTeam');
-    setTrayBlinking(count > 0);
+    setTrayState(!count ? 'none' : trayAcknowledged ? 'steady' : 'blink');
   }
 }
 
@@ -292,6 +306,7 @@ function setupNotifications(ses) {
 
     if (win && !win.isFocused()) {
       unseenNotifications += 1;
+      trayAcknowledged = false;
       updateUnread();
       win.flashFrame(true);
     }
@@ -423,19 +438,24 @@ function buildTray() {
     {
       label: 'Forget saved password',
       enabled: fs.existsSync(credsPath()),
-      click: () => { forgetCreds(); saveSettings({ neverSavePassword: false }); tray.setContextMenu(menu()); },
+      click: () => { forgetCreds(); saveSettings({ neverSavePassword: false }); tray.emit('menu-refresh'); },
     },
     {
       label: 'Start at login',
       type: 'checkbox',
       checked: isAutostartEnabled(),
-      click: (item) => { setAutostart(item.checked); tray.setContextMenu(menu()); },
+      click: (item) => { setAutostart(item.checked); tray.emit('menu-refresh'); },
     },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]);
-  tray.setContextMenu(menu());
-  tray.on('menu-refresh', () => tray.setContextMenu(menu()));
+  const setMenu = () => {
+    const m = menu();
+    m.on('menu-will-show', acknowledgeTray);
+    tray.setContextMenu(m);
+  };
+  setMenu();
+  tray.on('menu-refresh', setMenu);
   tray.on('click', () => (win.isVisible() && win.isFocused() ? win.hide() : showWindow()));
 }
 
