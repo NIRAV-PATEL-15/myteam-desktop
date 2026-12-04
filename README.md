@@ -80,3 +80,7 @@ $E . --test-unread=3              # pretend there are 3 unread messages (0 clear
 ## Settings and data
 
 `~/.config/MyTeam/` holds `settings.json`, the saved window position, and the login session.
+
+## Credits
+
+The Teams notification sounds (`assets/teams-*.wav`) come from [teams-for-linux](https://github.com/IsmaelMartinez/teams-for-linux). This project is not affiliated with Microsoft or with MyTeam.
