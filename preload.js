@@ -13,8 +13,9 @@ ipcRenderer.on('myteam:notification-close', (_e, id) => closeHandlers.forEach((f
 contextBridge.exposeInMainWorld('__myteamNative', {
   notify: (id, title, opts) => ipcRenderer.send('myteam:notify', id, title, opts),
   dismiss: (id) => ipcRenderer.send('myteam:notification-dismiss', id),
-  onClick: (fn) => clickHandlers.add(fn),
-  onClose: (fn) => closeHandlers.add(fn),
+  // Return nothing: a Set holding functions can't cross the context bridge.
+  onClick: (fn) => { clickHandlers.add(fn); },
+  onClose: (fn) => { closeHandlers.add(fn); },
 });
 
 function installShim() {
@@ -113,3 +114,59 @@ function installShim() {
 }
 
 contextBridge.executeInMainWorld({ func: installShim });
+
+// ---------- saved login: fill the form, capture what was submitted ----------
+// The isolated world shares the DOM with the page, so we can read and fill
+// inputs here; the page's own scripts never see the saved password object.
+if (location.hostname === 'myteam.mytaxprepoffice.com') {
+  const USER_SEL = 'input#Username, input[name="login-username"]';
+  const PASS_SEL = 'input#password, input[name="login-password"]';
+  let filledFor = null;
+
+  function setValue(input, value) {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    input.dispatchEvent(new Event('blur', { bubbles: true }));
+  }
+
+  async function tryFill() {
+    const user = document.querySelector(USER_SEL);
+    const pass = document.querySelector(PASS_SEL);
+    if (!user || !pass || filledFor === pass || user.value || pass.value) return;
+    filledFor = pass;
+    const creds = await ipcRenderer.invoke('myteam:login:get');
+    if (!creds || user.value || pass.value) return;
+    setValue(user, creds.username);
+    setValue(pass, creds.password);
+    // Put the cursor on the login button so Enter signs in.
+    const form = pass.closest('form');
+    const btn = form && form.querySelector('button[type="submit"], button:not([type])');
+    if (btn) btn.focus();
+  }
+
+  function capture() {
+    const user = document.querySelector(USER_SEL);
+    const pass = document.querySelector(PASS_SEL);
+    if (user && pass && user.value && pass.value) {
+      ipcRenderer.send('myteam:login:submitted', user.value, pass.value);
+    }
+  }
+
+  document.addEventListener('submit', capture, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target && e.target.matches && e.target.matches(`${USER_SEL}, ${PASS_SEL}`)) capture();
+  }, true);
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest && e.target.closest('button, input[type="submit"]');
+    if (btn && document.querySelector(PASS_SEL)) capture();
+  }, true);
+
+  const start = () => {
+    tryFill();
+    new MutationObserver(() => tryFill()).observe(document.documentElement, { childList: true, subtree: true });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+}

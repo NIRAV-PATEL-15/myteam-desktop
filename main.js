@@ -2,7 +2,7 @@
 
 const {
   app, BrowserWindow, session, Tray, Menu, Notification, shell, ipcMain,
-  nativeImage, desktopCapturer, powerMonitor,
+  nativeImage, desktopCapturer, powerMonitor, safeStorage, dialog,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -24,6 +24,8 @@ const TRAY_ICON_UNREAD = path.join(__dirname, 'assets', 'tray-unread.png');
 const AUTOSTART_FILE = path.join(os.homedir(), '.config', 'autostart', 'myteam.desktop');
 
 app.setName('MyTeam');
+// Optional separate profile (for testing without touching the real login).
+if (process.env.MYTEAM_PROFILE) app.setPath('userData', process.env.MYTEAM_PROFILE);
 
 let win = null;
 let tray = null;
@@ -312,6 +314,67 @@ function sendTestNotification(choice) {
   playNotificationSound(sound);
 }
 
+// ---------- saved login (encrypted with the OS keyring) ----------
+const credsPath = () => path.join(app.getPath('userData'), 'credentials.bin');
+let pendingLogin = null; // { username, password, at } captured on submit, saved only after login succeeds
+
+function canEncrypt() {
+  return safeStorage.isEncryptionAvailable() && safeStorage.getSelectedStorageBackend() !== 'basic_text';
+}
+function loadCreds() {
+  try {
+    if (!canEncrypt() || !fs.existsSync(credsPath())) return null;
+    return JSON.parse(safeStorage.decryptString(fs.readFileSync(credsPath())));
+  } catch (err) {
+    console.warn('could not read saved login', err.message);
+    return null;
+  }
+}
+function saveCreds(username, password) {
+  fs.writeFileSync(credsPath(), safeStorage.encryptString(JSON.stringify({ username, password })), { mode: 0o600 });
+}
+function forgetCreds() {
+  if (fs.existsSync(credsPath())) fs.unlinkSync(credsPath());
+}
+
+function setupSavedLogin() {
+  const fromApp = (e) => isAppOrigin(e.senderFrame ? e.senderFrame.url : e.sender.getURL());
+
+  ipcMain.handle('myteam:login:get', (e) => {
+    if (!fromApp(e) || loadSettings().neverSavePassword) return null;
+    return loadCreds();
+  });
+  ipcMain.on('myteam:login:submitted', (e, username, password) => {
+    if (!fromApp(e) || !username || !password) return;
+    pendingLogin = { username: String(username), password: String(password), at: Date.now() };
+  });
+}
+
+// Called when the page leaves /login: the submitted credentials worked.
+async function maybeOfferToSaveLogin() {
+  const p = pendingLogin;
+  pendingLogin = null;
+  if (!p || Date.now() - p.at > 10 * 60 * 1000) return;
+  if (loadSettings().neverSavePassword || !canEncrypt()) return;
+  const saved = loadCreds();
+  if (saved && saved.username === p.username && saved.password === p.password) return;
+
+  const isUpdate = saved && saved.username === p.username;
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question',
+    title: 'MyTeam',
+    message: isUpdate ? 'Update saved password?' : 'Save password for MyTeam?',
+    detail: `${p.username}\n\nIt is stored encrypted in your system keyring and filled in automatically next time.`,
+    buttons: [isUpdate ? 'Update' : 'Save', 'Not now', 'Never'],
+    defaultId: 0,
+    cancelId: 1,
+    icon: ICON,
+  });
+  if (response === 0) saveCreds(p.username, p.password);
+  else if (response === 2) saveSettings({ neverSavePassword: true });
+  if (tray) tray.emit('menu-refresh');
+}
+
 // ---------- autostart ----------
 function launchCommand() {
   if (process.env.APPIMAGE) return `"${process.env.APPIMAGE}"`;
@@ -358,6 +421,11 @@ function buildTray() {
       })),
     },
     {
+      label: 'Forget saved password',
+      enabled: fs.existsSync(credsPath()),
+      click: () => { forgetCreds(); saveSettings({ neverSavePassword: false }); tray.setContextMenu(menu()); },
+    },
+    {
       label: 'Start at login',
       type: 'checkbox',
       checked: isAutostartEnabled(),
@@ -367,6 +435,7 @@ function buildTray() {
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]);
   tray.setContextMenu(menu());
+  tray.on('menu-refresh', () => tray.setContextMenu(menu()));
   tray.on('click', () => (win.isVisible() && win.isFocused() ? win.hide() : showWindow()));
 }
 
@@ -453,6 +522,13 @@ function createWindow(startHidden) {
   for (const ev of ['resize', 'move']) win.on(ev, () => { clearTimeout(win._st); win._st = setTimeout(saveState, 500); });
 
   const wc = win.webContents;
+
+  // Login finished once the app moves off the /login page.
+  const onNavigated = (_e, url) => {
+    if (pendingLogin && isAppOrigin(url) && !/^\/login/.test(new URL(url).pathname)) maybeOfferToSaveLogin();
+  };
+  wc.on('did-navigate', onNavigated);
+  wc.on('did-navigate-in-page', onNavigated);
   wireNavigation(wc);
 
   // Unread count from the page title, e.g. "(3) MyTeam".
@@ -483,6 +559,7 @@ function createWindow(startHidden) {
 function init() {
   const ses = setupSession();
   setupNotifications(ses);
+  setupSavedLogin();
   buildAppMenu();
   startBadgeHelper();
   createWindow(process.argv.includes('--hidden'));

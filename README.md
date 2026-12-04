@@ -5,6 +5,7 @@ A desktop app for https://myteam.mytaxprepoffice.com, so it doesn't run in a Chr
 ## Features
 
 - **Stays signed in.** The app keeps its own saved storage. Login cookies that would normally expire when the window closes are kept for 30 days.
+- **Saved password.** After you sign in, the app offers to save your password. It is stored encrypted in the system keyring (GNOME Keyring) and filled in on the login page next time. You still type the verification code if the site asks for one.
 - **Native notifications.** Each notification plays the Teams sound by default. Clicking a notification opens the chat.
 - **Unread indicator.** The tray icon blinks and the dock icon shows the unread count. Both clear when you focus the window.
 - **Runs from the tray.** Closing the window, or pressing Ctrl+W, hides it to the tray instead of quitting. The page keeps running, so notifications still arrive.
@@ -53,6 +54,7 @@ npm run dist     # creates dist/MyTeam-<version>-amd64.deb and dist/MyTeam-<vers
 - **Open MyTeam**
 - **Reload**
 - **Notification sound:** System default, Chime, Teams, Teams alert (louder), Window attention, Bell, Phone ring or None. Picking a sound plays a test.
+- **Forget saved password:** deletes the saved login. It also turns "Save password?" back on if you had picked **Never**.
 - **Start at login:** starts the app hidden in the tray when you log in.
 - **Quit** (also Ctrl+Q)
 
