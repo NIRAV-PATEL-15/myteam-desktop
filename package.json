@@ -1,0 +1,16 @@
+{
+  "name": "myteam-desktop",
+  "productName": "MyTeam",
+  "version": "1.0.0",
+  "description": "Desktop wrapper for myteam.mytaxprepoffice.com",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "install-desktop": "bash install-desktop.sh"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  },
+  "desktopName": "myteam.desktop"
+}
