@@ -15,6 +15,9 @@ const SITE_DOMAIN = 'mytaxprepoffice.com';
 const PARTITION = 'persist:myteam';
 const COOKIE_LIFETIME_DAYS = 30;
 
+// Files read by external programs (python3, paplay) are unpacked from app.asar.
+const unpacked = (...p) => path.join(__dirname, ...p).replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
+
 const ICON = path.join(__dirname, 'assets', 'icon.png');
 const TRAY_ICON = path.join(__dirname, 'assets', 'tray.png');
 const TRAY_ICON_UNREAD = path.join(__dirname, 'assets', 'tray-unread.png');
@@ -104,10 +107,11 @@ function setTrayBlinking(on) {
 let badgeHelper = null;
 function startBadgeHelper() {
   try {
-    badgeHelper = spawn('python3', [path.join(__dirname, 'badge.py'), 'myteam.desktop'], {
+    badgeHelper = spawn('python3', [unpacked('badge.py'), 'myteam.desktop'], {
       stdio: ['pipe', 'ignore', 'inherit'],
     });
     badgeHelper.on('exit', () => { badgeHelper = null; });
+    badgeHelper.on('error', (err) => { console.warn('badge helper unavailable', err.message); badgeHelper = null; });
     badgeHelper.stdin.on('error', () => {});
   } catch (err) {
     console.warn('badge helper failed', err.message);
@@ -220,8 +224,8 @@ function resolveSystemSound(event) {
 const SOUNDS = {
   system: { label: 'System default', file: () => resolveSystemSound('message-new-instant') },
   chime: { label: 'Chime', file: () => '/usr/share/sounds/freedesktop/stereo/complete.oga' },
-  teams: { label: 'Teams', file: () => path.join(__dirname, 'assets', 'teams-message.wav') },
-  'teams-alert': { label: 'Teams alert (louder)', file: () => path.join(__dirname, 'assets', 'teams-meeting.wav') },
+  teams: { label: 'Teams', file: () => unpacked('assets', 'teams-message.wav') },
+  'teams-alert': { label: 'Teams alert (louder)', file: () => unpacked('assets', 'teams-meeting.wav') },
   attention: { label: 'Window attention', file: () => '/usr/share/sounds/freedesktop/stereo/window-attention.oga' },
   bell: { label: 'Bell', file: () => '/usr/share/sounds/freedesktop/stereo/bell.oga' },
   ring: { label: 'Phone ring (long)', file: () => '/usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga' },
@@ -310,6 +314,7 @@ function sendTestNotification(choice) {
 
 // ---------- autostart ----------
 function launchCommand() {
+  if (process.env.APPIMAGE) return `"${process.env.APPIMAGE}"`;
   return app.isPackaged
     ? `"${process.execPath}"`
     : `"${process.execPath}" "${app.getAppPath()}"`;
@@ -325,7 +330,7 @@ function setAutostart(enabled) {
       'Type=Application',
       'Name=MyTeam',
       `Exec=${launchCommand()} --hidden`,
-      `Icon=${ICON}`,
+      `Icon=${app.isPackaged && !process.env.APPIMAGE ? 'myteam' : unpacked('assets', 'icon.png')}`,
       'X-GNOME-Autostart-enabled=true',
       'X-GNOME-Autostart-Delay=5',
       '',

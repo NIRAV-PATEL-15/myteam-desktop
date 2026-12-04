@@ -7,10 +7,71 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "install-desktop": "bash install-desktop.sh"
+    "install-desktop": "bash install-desktop.sh",
+    "dist": "electron-builder --linux deb AppImage"
   },
   "devDependencies": {
-    "electron": "^45.6.1"
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
   },
-  "desktopName": "myteam.desktop"
+  "desktopName": "myteam.desktop",
+  "author": {
+    "name": "NIRAV PATEL",
+    "email": "90965107+NIRAV-PATEL-15@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/NIRAV-PATEL-15/myteam-desktop",
+  "license": "MIT",
+  "build": {
+    "appId": "com.niravpatel.myteam",
+    "productName": "MyTeam",
+    "files": [
+      "main.js",
+      "preload.js",
+      "badge.py",
+      "assets/**",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "badge.py",
+      "assets/*.wav",
+      "assets/icon.png"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "linux": {
+      "executableName": "myteam",
+      "icon": "assets/icon.png",
+      "category": "Network",
+      "synopsis": "Desktop app for MyTeam chat",
+      "description": "Desktop wrapper for myteam.mytaxprepoffice.com with persistent login, native notifications with sound, tray blink and dock unread badge.",
+      "desktop": {
+        "entry": {
+          "Name": "MyTeam",
+          "StartupWMClass": "myteam",
+          "Categories": "Network;Chat;InstantMessaging;",
+          "X-GNOME-UsesNotifications": "true"
+        }
+      },
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "python3",
+        "python3-gi"
+      ],
+      "recommends": [
+        "pulseaudio-utils"
+      ]
+    }
+  }
 }

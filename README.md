@@ -12,7 +12,28 @@ A desktop app for https://myteam.mytaxprepoffice.com, so it doesn't run in a Chr
 - **Recovers by itself.** The page reloads after a crash, a network failure or waking from sleep.
 - **Links.** Links to other sites open in your default browser.
 
-## Install
+## Install (for users)
+
+Download the files from the [latest release](https://github.com/NIRAV-PATEL-15/myteam-desktop/releases/latest).
+
+**Ubuntu / Debian (recommended):**
+
+```bash
+sudo apt install ./MyTeam-1.0.0-amd64.deb
+```
+
+Then open **MyTeam** from the app launcher and sign in once.
+
+**Any Linux (AppImage):**
+
+```bash
+chmod +x MyTeam-1.0.0-x86_64.AppImage
+./MyTeam-1.0.0-x86_64.AppImage
+```
+
+Ubuntu 22.04 and newer need `sudo apt install libfuse2` before an AppImage will run.
+
+## Run from source (for development)
 
 ```bash
 npm install
@@ -20,6 +41,12 @@ npm install
 ```
 
 Run `./install-desktop.sh` again if you move this folder.
+
+## Build packages
+
+```bash
+npm run dist     # creates dist/MyTeam-<version>-amd64.deb and dist/MyTeam-<version>-x86_64.AppImage
+```
 
 ## Tray menu
 
