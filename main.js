@@ -87,35 +87,13 @@ function showWindow() {
   win.focus();
 }
 
-// Tray: on a new message, blink between the normal icon and a red-dot icon for
-// a few seconds, then keep a steady red dot until the window is focused.
-// Swapping the icon while the tray menu is open makes the panel close the
-// menu, so blinking is short, and stops at once if the menu opens.
-const BLINK_MS = 10 * 1000;
-let blinkTimer = null;
-let blinkStopTimer = null;
-let trayAcknowledged = false;
-function setTrayState(state) { // 'none' | 'blink' | 'steady'
-  if (!tray) return;
-  if (state !== 'blink' && blinkTimer) { clearInterval(blinkTimer); blinkTimer = null; }
-  if (state === 'blink' && !blinkTimer) {
-    clearTimeout(blinkStopTimer);
-    blinkStopTimer = setTimeout(acknowledgeTray, BLINK_MS);
-    let lit = false;
-    blinkTimer = setInterval(() => {
-      lit = !lit;
-      tray.setImage(lit ? TRAY_ICON_UNREAD : TRAY_ICON);
-    }, 700);
-  } else if (state === 'steady') {
-    tray.setImage(TRAY_ICON_UNREAD);
-  } else if (state === 'none') {
-    tray.setImage(TRAY_ICON);
-  }
-}
-function acknowledgeTray() {
-  if (trayAcknowledged) return;
-  trayAcknowledged = true;
-  updateUnread();
+// Tray: steady red dot while there are unread messages. Every setImage() makes
+// Electron send GNOME Shell a brand-new icon file, so only call it on a change.
+let trayUnread = false;
+function setTrayUnread(unread) {
+  if (!tray || unread === trayUnread) return;
+  trayUnread = unread;
+  tray.setImage(unread ? TRAY_ICON_UNREAD : TRAY_ICON);
 }
 
 // Dock badge: Electron only does this on Unity, so drive Ubuntu Dock directly
@@ -143,7 +121,7 @@ function updateUnread() {
   setDockBadge(count);
   if (tray) {
     tray.setToolTip(count ? `MyTeam — ${count} unread` : 'MyTeam');
-    setTrayState(!count ? 'none' : trayAcknowledged ? 'steady' : 'blink');
+    setTrayUnread(count > 0);
   }
 }
 
@@ -306,7 +284,6 @@ function setupNotifications(ses) {
 
     if (win && !win.isFocused()) {
       unseenNotifications += 1;
-      trayAcknowledged = false;
       updateUnread();
       win.flashFrame(true);
     }
@@ -449,11 +426,7 @@ function buildTray() {
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]);
-  const setMenu = () => {
-    const m = menu();
-    m.on('menu-will-show', acknowledgeTray);
-    tray.setContextMenu(m);
-  };
+  const setMenu = () => tray.setContextMenu(menu());
   setMenu();
   tray.on('menu-refresh', setMenu);
   tray.on('click', () => (win.isVisible() && win.isFocused() ? win.hide() : showWindow()));

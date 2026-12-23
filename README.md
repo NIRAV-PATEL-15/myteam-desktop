@@ -7,7 +7,7 @@ A desktop app for https://myteam.mytaxprepoffice.com, so it doesn't run in a Chr
 - **Stays signed in.** The app keeps its own saved storage. Login cookies that would normally expire when the window closes are kept for 30 days.
 - **Saved password.** After you sign in, the app offers to save your password. It is stored encrypted in the system keyring (GNOME Keyring) and filled in on the login page next time. You still type the verification code if the site asks for one.
 - **Native notifications.** Each notification plays the Teams sound by default. Clicking a notification opens the chat.
-- **Unread indicator.** The tray icon blinks and the dock icon shows the unread count. Both clear when you focus the window.
+- **Unread indicator.** The tray icon shows a red dot and the dock icon shows the unread count. Both clear when you focus the window.
 - **Runs from the tray.** Closing the window, or pressing Ctrl+W, hides it to the tray instead of quitting. The page keeps running, so notifications still arrive.
 - **Calls.** Mic and camera are allowed. Screen sharing shows a menu to pick a screen or window.
 - **Recovers by itself.** The page reloads after a crash, a network failure or waking from sleep.
@@ -20,7 +20,7 @@ Download the files from the [latest release](https://github.com/NIRAV-PATEL-15/m
 **Ubuntu / Debian (recommended):**
 
 ```bash
-sudo apt install ./MyTeam-1.0.1-amd64.deb
+sudo apt install ./MyTeam-1.0.2-amd64.deb
 ```
 
 Then open **MyTeam** from the app launcher and sign in once.
@@ -28,8 +28,8 @@ Then open **MyTeam** from the app launcher and sign in once.
 **Any Linux (AppImage):**
 
 ```bash
-chmod +x MyTeam-1.0.1-x86_64.AppImage
-./MyTeam-1.0.1-x86_64.AppImage
+chmod +x MyTeam-1.0.2-x86_64.AppImage
+./MyTeam-1.0.2-x86_64.AppImage
 ```
 
 Ubuntu 22.04 and newer need `sudo apt install libfuse2` before an AppImage will run.

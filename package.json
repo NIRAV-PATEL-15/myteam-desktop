@@ -1,7 +1,7 @@
 {
   "name": "myteam-desktop",
   "productName": "MyTeam",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Desktop wrapper for myteam.mytaxprepoffice.com",
   "main": "main.js",
   "private": true,
@@ -44,7 +44,7 @@
       "icon": "assets/icon.png",
       "category": "Network",
       "synopsis": "Desktop app for MyTeam chat",
-      "description": "Desktop wrapper for myteam.mytaxprepoffice.com with persistent login, native notifications with sound, tray blink and dock unread badge.",
+      "description": "Desktop wrapper for myteam.mytaxprepoffice.com with persistent login, native notifications with sound, tray unread dot and dock unread badge.",
       "desktop": {
         "entry": {
           "Name": "MyTeam",
