@@ -20,7 +20,7 @@ Download the files from the [latest release](https://github.com/NIRAV-PATEL-15/m
 **Ubuntu / Debian (recommended):**
 
 ```bash
-sudo apt install ./MyTeam-1.0.2-amd64.deb
+sudo apt install ./MyTeam-1.0.3-amd64.deb
 ```
 
 Then open **MyTeam** from the app launcher and sign in once.
@@ -28,8 +28,8 @@ Then open **MyTeam** from the app launcher and sign in once.
 **Any Linux (AppImage):**
 
 ```bash
-chmod +x MyTeam-1.0.2-x86_64.AppImage
-./MyTeam-1.0.2-x86_64.AppImage
+chmod +x MyTeam-1.0.3-x86_64.AppImage
+./MyTeam-1.0.3-x86_64.AppImage
 ```
 
 Ubuntu 22.04 and newer need `sudo apt install libfuse2` before an AppImage will run.

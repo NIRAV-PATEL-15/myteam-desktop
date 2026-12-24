@@ -115,13 +115,38 @@ function setDockBadge(count) {
   if (badgeHelper && badgeHelper.stdin.writable) badgeHelper.stdin.write(`${count}\n`);
 }
 
+// Don't touch the tray tooltip here: on Linux every setToolTip() makes Electron
+// rebuild the tray menu, which blanks and collapses it while the user has it open.
+let shownUnread = 0;
 function updateUnread() {
   const count = Math.max(titleUnread, unseenNotifications);
+  if (count === shownUnread) return;
+  shownUnread = count;
   app.setBadgeCount(count);
   setDockBadge(count);
-  if (tray) {
-    tray.setToolTip(count ? `MyTeam — ${count} unread` : 'MyTeam');
-    setTrayUnread(count > 0);
+  setTrayUnread(count > 0);
+}
+
+// The site can flash its title, e.g. "(1) MyTeam" <-> "New message", every second.
+// Show a higher count at once, but only lower it once it has stayed lower for a while.
+const TITLE_SETTLE_MS = 3000;
+let titleTimer = null;
+let titlePending = 0;
+function setTitleUnread(count) {
+  if (count >= titleUnread) {
+    clearTimeout(titleTimer);
+    titleTimer = null;
+    titleUnread = count;
+    updateUnread();
+  } else if (titleTimer) {
+    titlePending = Math.max(titlePending, count);
+  } else {
+    titlePending = count;
+    titleTimer = setTimeout(() => {
+      titleTimer = null;
+      titleUnread = titlePending;
+      updateUnread();
+    }, TITLE_SETTLE_MS);
   }
 }
 
@@ -529,8 +554,7 @@ function createWindow(startHidden) {
     e.preventDefault();
     win.setTitle(title || 'MyTeam');
     const m = /\((\d+)\)/.exec(title || '');
-    titleUnread = m ? parseInt(m[1], 10) : 0;
-    updateUnread();
+    setTitleUnread(m ? parseInt(m[1], 10) : 0);
   });
 
   // Self-healing: reload after crashes, network failures, and sleep.
